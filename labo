@@ -1,0 +1,80 @@
+# pip install pyvista
+
+import numpy as np
+import pyvista as pv
+from skimage import io
+import numpy as np
+import os
+import plotly.graph_objects as go
+import matplotlib.pyplot as plt
+import time
+
+# Carpeta donde están las imágenes
+ruta_imagenes = "/Users/agmendez/agusmendez/fotosmoneda/fotos2"
+
+# Buscar archivos de imagen
+archivos = [os.path.join(ruta_imagenes, f) 
+            for f in os.listdir(ruta_imagenes) 
+            if f.lower().endswith((".png"))] # (".tif", ".png", ".jpg")
+
+# Leer imágenes en escala de grises
+imagenes = []
+for archivo in archivos:
+    try:
+        img = io.imread(archivo, as_gray=True)
+        imagenes.append(img)
+        print(f"Leída correctamente: {archivo}")
+    except Exception as e:
+        print(f"No se pudo leer {archivo}: {e}")
+
+
+
+inicio=time.time()
+
+# Crear volumen 3D (Z, Y, X)
+volumen = np.stack(imagenes, axis=0)
+print("Dimensiones del volumen:", volumen.shape)
+
+# Crear grilla de coordenadas
+Z, Y, X = np.indices(volumen.shape)
+x_all = X.flatten()
+y_all = Y.flatten()
+z_all = Z.flatten()
+C_all = volumen.flatten()
+
+def filtrar(valorumbral):
+    umbral = valorumbral #np.percentile(volumen, percentil)
+    mask = C_all > umbral
+    return x_all[mask], y_all[mask], z_all[mask], C_all[mask]
+
+# --- Crear figura inicial ---
+umbral_inicial = 0.5
+x, y, z, C = filtrar(umbral_inicial)
+
+# ------------------------------
+# Datos de ejemplo
+# ------------------------------
+n = 100000
+np.random.seed(42)
+
+# ------------------------------
+# Crear nube de puntos en PyVista
+# ------------------------------
+points = np.column_stack((x_all, y_all, z_all))      # coordenadas
+cloud = pv.PolyData(points)              # nube de puntos
+cloud['intensity'] = C_all           # asignar intensidad como escalar
+
+# ------------------------------
+# Visualización
+# ------------------------------
+plotter = pv.Plotter()
+plotter.add_points(
+    cloud,
+    scalars='intensity',     # usar la intensidad como color
+    cmap='viridis',          # colormap (ej: 'viridis', 'plasma', 'jet')
+    point_size=3,            # tamaño del punto
+    render_points_as_spheres=True,  # que se vean como esferas
+)
+plotter.add_scalar_bar(title="Intensidad")
+plotter.show()
+
